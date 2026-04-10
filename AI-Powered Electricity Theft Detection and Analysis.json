@@ -1,0 +1,675 @@
+{
+  "name": "AI-Powered Electricity Theft Detection and Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "electrical-data",
+        "options": {}
+      },
+      "id": "906ba050-a008-4b2d-a5ce-03dd0afa09ab",
+      "name": "Receive Electrical Data",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        256,
+        624
+      ],
+      "webhookId": "73b69395-0091-4c8e-a7df-fe1631a847e2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "source",
+              "value": "={{ $json.body.source }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "voltage",
+              "value": "={{ $json.body.voltage }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "current",
+              "value": "={{ $json.body.current }}",
+              "type": "number"
+            },
+            {
+              "id": "id-5",
+              "name": "frequency",
+              "value": "={{ $json.body.frequency }}",
+              "type": "number"
+            },
+            {
+              "id": "id-6",
+              "name": "power",
+              "value": "={{ $json.body.power }}",
+              "type": "number"
+            },
+            {
+              "id": "id-7",
+              "name": "location",
+              "value": "={{ $json.body.location }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a6ac5b0a-1962-446e-adee-8e57ce4a6fe9",
+      "name": "Structure Incoming Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "1ksutvKy7DqGMWgN",
+          "mode": "list",
+          "cachedResultName": "raw_measurement",
+          "cachedResultUrl": "/projects/jSlAKwdG8HBHchNg/datatables/1ksutvKy7DqGMWgN"
+        },
+        "newName": "Raw measurement"
+      },
+      "id": "b0e6e857-612b-411d-a38c-b95abe6b491f",
+      "name": "Store Raw Measurements",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fourier Transform & THD Calculation\n// Accepts voltage, current, frequency from input data\n// Returns harmonics array with THD value\n\nfunction fft(signal) {\n  const N = signal.length;\n  if (N <= 1) return signal;\n  \n  // Simple DFT implementation for harmonic analysis\n  const result = [];\n  for (let k = 0; k < N; k++) {\n    let real = 0;\n    let imag = 0;\n    for (let n = 0; n < N; n++) {\n      const angle = (2 * Math.PI * k * n) / N;\n      real += signal[n] * Math.cos(angle);\n      imag -= signal[n] * Math.sin(angle);\n    }\n    result.push({ real: real / N, imag: imag / N, magnitude: Math.sqrt(real * real + imag * imag) / N });\n  }\n  return result;\n}\n\nfunction calculateTHD(harmonics) {\n  // THD = sqrt(sum of squares of harmonic magnitudes) / fundamental magnitude\n  const fundamental = harmonics[1].magnitude;\n  let sumSquares = 0;\n  \n  for (let i = 2; i < Math.min(harmonics.length, 50); i++) {\n    sumSquares += harmonics[i].magnitude * harmonics[i].magnitude;\n  }\n  \n  const thd = Math.sqrt(sumSquares) / fundamental;\n  return thd * 100; // Return as percentage\n}\n\nconst outputItems = [];\n\nfor (const item of $input.all()) {\n  const voltage = item.json.voltage || [];\n  const current = item.json.current || [];\n  const frequency = item.json.frequency || 50; // Default to 50Hz\n  \n  // Perform FFT on voltage and current waveforms\n  const voltageHarmonics = fft(voltage);\n  const currentHarmonics = fft(current);\n  \n  // Calculate THD for both voltage and current\n  const voltageTHD = calculateTHD(voltageHarmonics);\n  const currentTHD = calculateTHD(currentHarmonics);\n  \n  // Extract significant harmonics (first 20)\n  const significantVoltageHarmonics = voltageHarmonics.slice(0, 20).map((h, idx) => ({\n    order: idx,\n    magnitude: h.magnitude,\n    real: h.real,\n    imag: h.imag\n  }));\n  \n  const significantCurrentHarmonics = currentHarmonics.slice(0, 20).map((h, idx) => ({\n    order: idx,\n    magnitude: h.magnitude,\n    real: h.real,\n    imag: h.imag\n  }));\n  \n  outputItems.push({\n    json: {\n      harmonics: {\n        voltage: significantVoltageHarmonics,\n        current: significantCurrentHarmonics\n      },\n      thd: {\n        voltage: voltageTHD,\n        current: currentTHD\n      },\n      fundamental_freq: frequency,\n      timestamp: item.json.timestamp || new Date().toISOString()\n    }\n  });\n}\n\nreturn outputItems;"
+      },
+      "id": "4a0c8fb1-ccdc-41ae-9b33-ff5c77f78fd5",
+      "name": "Fourier Transform & THD Calculation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "JvoFTWYhORpGV2mw",
+          "mode": "list",
+          "cachedResultName": "THD history",
+          "cachedResultUrl": "/projects/jSlAKwdG8HBHchNg/datatables/JvoFTWYhORpGV2mw"
+        },
+        "newName": "THD history"
+      },
+      "id": "28ba9f20-6cde-4e78-88d0-b1d74a0e2674",
+      "name": "Get THD History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Match THD with History - Anomaly Detection\n// Compares current THD and harmonics against historical patterns\n// Returns threat analysis with deviation scores\n\nfunction calculateDeviation(current, historical) {\n  if (!historical || historical.length === 0) return 0;\n  \n  const historicalAvg = historical.reduce((sum, val) => sum + val, 0) / historical.length;\n  const historicalStdDev = Math.sqrt(\n    historical.reduce((sum, val) => sum + Math.pow(val - historicalAvg, 2), 0) / historical.length\n  );\n  \n  // Calculate z-score (number of standard deviations from mean)\n  const zScore = historicalStdDev > 0 ? Math.abs((current - historicalAvg) / historicalStdDev) : 0;\n  return zScore;\n}\n\nfunction analyzeThreatLevel(deviationScore) {\n  if (deviationScore > 3) return 'critical';\n  if (deviationScore > 2) return 'high';\n  if (deviationScore > 1.5) return 'medium';\n  if (deviationScore > 1) return 'low';\n  return 'normal';\n}\n\nconst outputItems = [];\n\n// Get current THD data from input 1\nconst currentData = $input.first();\nconst currentVoltageTHD = currentData.json.thd?.voltage || 0;\nconst currentCurrentTHD = currentData.json.thd?.current || 0;\nconst currentHarmonics = currentData.json.harmonics || {};\n\n// Get historical THD data from input 2\nconst historicalData = $input.all(1); // Input index 1 for second input\nconst historicalVoltageTHD = historicalData.map(item => item.json.voltage_thd || item.json.thd?.voltage || 0).filter(v => v > 0);\nconst historicalCurrentTHD = historicalData.map(item => item.json.current_thd || item.json.thd?.current || 0).filter(v => v > 0);\n\n// Calculate deviations\nconst voltageDeviation = calculateDeviation(currentVoltageTHD, historicalVoltageTHD);\nconst currentDeviation = calculateDeviation(currentCurrentTHD, historicalCurrentTHD);\nconst overallDeviation = Math.max(voltageDeviation, currentDeviation);\n\n// Identify matched patterns (historical records with similar THD values)\nconst matchedPatterns = [];\nconst tolerance = 0.15; // 15% tolerance for pattern matching\n\nfor (const historical of historicalData) {\n  const histVoltageTHD = historical.json.voltage_thd || historical.json.thd?.voltage || 0;\n  const histCurrentTHD = historical.json.current_thd || historical.json.thd?.current || 0;\n  \n  const voltageSimilarity = Math.abs(currentVoltageTHD - histVoltageTHD) / Math.max(currentVoltageTHD, histVoltageTHD, 1);\n  const currentSimilarity = Math.abs(currentCurrentTHD - histCurrentTHD) / Math.max(currentCurrentTHD, histCurrentTHD, 1);\n  \n  if (voltageSimilarity < tolerance && currentSimilarity < tolerance) {\n    matchedPatterns.push({\n      timestamp: historical.json.timestamp,\n      voltage_thd: histVoltageTHD,\n      current_thd: histCurrentTHD,\n      similarity_score: 1 - ((voltageSimilarity + currentSimilarity) / 2)\n    });\n  }\n}\n\n// Determine threat detection\nconst threatDetected = overallDeviation > 1.5; // Threshold: 1.5 standard deviations\nconst threatLevel = analyzeThreatLevel(overallDeviation);\n\noutputItems.push({\n  json: {\n    threat_detected: threatDetected,\n    threat_level: threatLevel,\n    matched_patterns: matchedPatterns,\n    deviation_score: overallDeviation,\n    details: {\n      voltage_thd: {\n        current: currentVoltageTHD,\n        deviation: voltageDeviation,\n        historical_avg: historicalVoltageTHD.length > 0 ? historicalVoltageTHD.reduce((a, b) => a + b, 0) / historicalVoltageTHD.length : 0\n      },\n      current_thd: {\n        current: currentCurrentTHD,\n        deviation: currentDeviation,\n        historical_avg: historicalCurrentTHD.length > 0 ? historicalCurrentTHD.reduce((a, b) => a + b, 0) / historicalCurrentTHD.length : 0\n      }\n    },\n    timestamp: currentData.json.timestamp || new Date().toISOString()\n  }\n});\n\nreturn outputItems;"
+      },
+      "id": "0f595a4f-539d-4626-8294-8fc41b1925ef",
+      "name": "Match THD with History",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $('Combine Analysis Results').item.json.overall_anomaly_detected }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "566888a9-515e-4085-b5b6-2edda44c0d1c",
+      "name": "Check If Anomaly Detected",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1376,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert electricity theft detection analyst. Analyze electrical data including THD harmonics, power differences between distribution and user end, and correlate with historical context data: temperature (affects consumption patterns), load shedding status (explains legitimate power drops), user class (residential/commercial/industrial consumption profiles), load profile (expected usage patterns), cultural events (festivals/holidays affecting demand), and line loss constants (expected transmission losses). Determine if the anomaly indicates theft or legitimate variation based on these contextual factors. Provide threat level, confidence score, and recommended actions."
+        }
+      },
+      "id": "e0a50636-c596-4772-ae4c-5e119e07ba4a",
+      "name": "AI Theft Analysis Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1824,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "9d48e20d-fc13-4e15-b241-d8730036da14",
+      "name": "OpenAI GPT-4",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1840,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n\t\"type\": \"object\",\n\t\"properties\": {\n\t\t\"threat_level\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"enum\": [\"critical\", \"high\", \"medium\", \"low\"],\n\t\t\t\"description\": \"The severity level of the detected threat\"\n\t\t},\n\t\t\"confidence_score\": {\n\t\t\t\"type\": \"number\",\n\t\t\t\"minimum\": 0,\n\t\t\t\"maximum\": 100,\n\t\t\t\"description\": \"Confidence score of the theft detection (0-100)\"\n\t\t},\n\t\t\"anomaly_type\": {\n\t\t\t\"type\": \"string\",\n\t\t\t\"description\": \"Type of anomaly detected\"\n\t\t},\n\t\t\"power_difference_watts\": {\n\t\t\t\"type\": \"number\",\n\t\t\t\"description\": \"Power difference in watts between distribution and user end\"\n\t\t},\n\t\t\"harmonic_deviation\": {\n\t\t\t\"type\": \"number\",\n\t\t\t\"description\": \"Harmonic deviation score\"\n\t\t},\n\t\t\"is_theft_detected\": {\n\t\t\t\"type\": \"boolean\",\n\t\t\t\"description\": \"Whether electricity theft is detected\"\n\t\t},\n\t\t\"contributing_factors\": {\n\t\t\t\"type\": \"array\",\n\t\t\t\"items\": {\n\t\t\t\t\"type\": \"string\"\n\t\t\t},\n\t\t\t\"description\": \"List of factors contributing to the detection\"\n\t\t},\n\t\t\"recommended_actions\": {\n\t\t\t\"type\": \"array\",\n\t\t\t\"items\": {\n\t\t\t\t\"type\": \"string\"\n\t\t\t},\n\t\t\t\"description\": \"List of recommended actions to take\"\n\t\t}\n\t},\n\t\"required\": [\"threat_level\", \"confidence_score\", \"anomaly_type\", \"power_difference_watts\", \"harmonic_deviation\", \"is_theft_detected\", \"contributing_factors\", \"recommended_actions\"]\n}"
+      },
+      "id": "c9e7a5e4-923e-471c-8243-06e40cffd7a1",
+      "name": "Structure Theft Detection Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1968,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "<__PLACEHOLDER_VALUE__theft_detection_results_table__>"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "95253bdc-c69d-492f-b60e-9b7584bf3acb",
+      "name": "Store Theft Detection Results",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.threat_level }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.threat_level }}",
+                    "rightValue": "high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.threat_level }}",
+                    "rightValue": "medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dd8763ff-6bbd-4d05-b2cd-6d815e4412e6",
+      "name": "Route by Threat Level",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        2624,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "<__PLACEHOLDER_VALUE__alert_system_endpoint__>",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "threat_level",
+              "value": "={{ $json.threat_level }}"
+            },
+            {
+              "name": "confidence_score",
+              "value": "={{ $json.confidence_score }}"
+            },
+            {
+              "name": "location",
+              "value": "={{ $json.location }}"
+            },
+            {
+              "name": "timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "recommended_actions",
+              "value": "={{ $json.recommended_actions }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6df9ed38-e102-44d2-8d2c-b6b07c1a31dc",
+      "name": "Send Critical Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2848,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "threat_level",
+              "value": "={{ $json.threat_level }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "confidence_score",
+              "value": "={{ $json.confidence_score }}",
+              "type": "number"
+            },
+            {
+              "id": "id-4",
+              "name": "is_theft_detected",
+              "value": "={{ $json.is_theft_detected }}",
+              "type": "boolean"
+            },
+            {
+              "id": "id-5",
+              "name": "anomaly_type",
+              "value": "={{ $json.anomaly_type }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "power_difference_watts",
+              "value": "={{ $json.power_difference_watts }}",
+              "type": "number"
+            },
+            {
+              "id": "id-7",
+              "name": "recommended_actions",
+              "value": "={{ $json.recommended_actions }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f8a5dce6-fe50-4827-b54d-6d5363852e2d",
+      "name": "Prepare Results for Storage",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2176,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "36cf1dba-c161-44ee-8ce4-c067a48b7679",
+      "name": "Trigger THD History Retrieval",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Calculate Power Difference between Distribution Transformer and User-End\n// Input: Raw measurements with source field to differentiate distribution vs user data\n// Returns: power_difference, percentage_loss, expected_loss, anomaly_detected\n\nconst LINE_LOSS_CONSTANT = 0.08; // 8% expected line loss (adjustable)\nconst ANOMALY_THRESHOLD = 0.15; // 15% threshold for anomaly detection\n\nconst outputItems = [];\n\n// Get all input items\nconst items = $input.all();\n\n// Separate distribution and user-end data based on source field\nlet distributionPower = 0;\nlet userEndPower = 0;\n\nfor (const item of items) {\n  const source = item.json.source || '';\n  const power = item.json.power || 0;\n  \n  if (source.toLowerCase().includes('distribution') || source.toLowerCase().includes('transformer')) {\n    distributionPower = power;\n  } else if (source.toLowerCase().includes('user') || source.toLowerCase().includes('end')) {\n    userEndPower = power;\n  }\n}\n\nif (distributionPower === 0 && userEndPower === 0) {\n  throw new Error('Could not find distribution transformer and user-end power data. Check the source field values.');\n}\n\n// Calculate power difference\nconst powerDifference = distributionPower - userEndPower;\n\n// Calculate percentage loss\nconst percentageLoss = distributionPower > 0 ? (powerDifference / distributionPower) * 100 : 0;\n\n// Calculate expected loss based on line loss constant\nconst expectedLoss = distributionPower * LINE_LOSS_CONSTANT;\n\n// Detect anomaly if actual loss exceeds expected loss by threshold\nconst anomalyDetected = percentageLoss > (LINE_LOSS_CONSTANT * 100 + ANOMALY_THRESHOLD * 100);\n\noutputItems.push({\n  json: {\n    power_difference: parseFloat(powerDifference.toFixed(2)),\n    percentage_loss: parseFloat(percentageLoss.toFixed(2)),\n    expected_loss: parseFloat(expectedLoss.toFixed(2)),\n    anomaly_detected: anomalyDetected,\n    distribution_power: distributionPower,\n    user_end_power: userEndPower,\n    timestamp: new Date().toISOString()\n  }\n});\n\nreturn outputItems;"
+      },
+      "id": "ecdc1e73-f5bb-45b0-b9d0-414fa253ed31",
+      "name": "Distribution and user end power difference",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "D2dDcQtzII3Tmq8E",
+          "mode": "list",
+          "cachedResultName": "Historical context data",
+          "cachedResultUrl": "/projects/jSlAKwdG8HBHchNg/datatables/D2dDcQtzII3Tmq8E"
+        },
+        "newName": "historical data"
+      },
+      "id": "cb9c2d03-23f5-40db-8974-dcacb4c43266",
+      "name": "Get Historical Context Data(parameters :Temperature,Load shedding status,user class,load profile,cultural event,line loss constant)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1600,
+        624
+      ]
+    }
+  ],
+  "pinData": {
+    "Trigger THD History Retrieval": [
+      {
+        "json": {
+          "timestamp": "2026-04-10T16:38:41.615+06:00",
+          "Readable date": "April 10th 2026, 4:38:41 pm",
+          "Readable time": "4:38:41 pm",
+          "Day of week": "Friday",
+          "Year": "2026",
+          "Month": "April",
+          "Day of month": "10",
+          "Hour": "16",
+          "Minute": "38",
+          "Second": "41",
+          "Timezone": "Asia/Dhaka (UTC+06:00)"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Receive Electrical Data": {
+      "main": [
+        [
+          {
+            "node": "Structure Incoming Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure Incoming Data": {
+      "main": [
+        [
+          {
+            "node": "Store Raw Measurements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Raw Measurements": {
+      "main": [
+        [
+          {
+            "node": "Fourier Transform & THD Calculation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Distribution and user end power difference",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fourier Transform & THD Calculation": {
+      "main": [
+        [
+          {
+            "node": "Match THD with History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match THD with History": {
+      "main": [
+        [
+          {
+            "node": "Check If Anomaly Detected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check If Anomaly Detected": {
+      "main": [
+        [
+          {
+            "node": "Get Historical Context Data(parameters :Temperature,Load shedding status,user class,load profile,cultural event,line loss constant)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Theft Analysis Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure Theft Detection Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Theft Analysis Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Theft Analysis Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Results for Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Theft Detection Results": {
+      "main": [
+        [
+          {
+            "node": "Route by Threat Level",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Threat Level": {
+      "main": [
+        [
+          {
+            "node": "Send Critical Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger THD History Retrieval": {
+      "main": [
+        [
+          {
+            "node": "Get THD History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Results for Storage": {
+      "main": [
+        [
+          {
+            "node": "Store Theft Detection Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Distribution and user end power difference": {
+      "main": [
+        [
+          {
+            "node": "Check If Anomaly Detected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Historical Context Data(parameters :Temperature,Load shedding status,user class,load profile,cultural event,line loss constant)": {
+      "main": [
+        [
+          {
+            "node": "AI Theft Analysis Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "64178c76-7249-4330-bfb3-caa5eb2e21f7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0d910584a7fce032ac1dc13050fb113208df3022043212910e1a33b96a888268"
+  },
+  "id": "GKvBmRcoE93VSp2X",
+  "tags": []
+}

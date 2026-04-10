@@ -1,0 +1,41 @@
+consumer_id,timestamp,actual_usage_kwh,predicted_theft_probability,predicted_label,confidence,explanation,risk_level
+C0000,2024-01-01 00:00:00,1.8,0.12,0,0.88,Normal usage pattern observed. Consumption consistent with residential baseline.,Low
+C0000,2024-01-01 01:00:00,1.5,0.08,0,0.92,No anomalies detected. Standard off-peak consumption.,Low
+C0000,2024-01-01 02:00:00,1.2,0.05,0,0.95,Minimal usage during non-peak hours. Expected pattern.,Low
+C0000,2024-01-01 03:00:00,0.8,0.03,0,0.97,Lowest usage during night hours. No deviation detected.,Low
+C0000,2024-01-01 04:00:00,0.6,0.02,0,0.98,Pre-dawn minimum usage. Pattern matches historical baseline.,Low
+C0001,2024-01-01 00:00:00,12.5,0.18,0,0.82,Commercial consumer with typical off-hours consumption.,Low
+C0001,2024-01-01 01:00:00,8.2,0.14,0,0.86,Off-peak commercial usage. No significant deviation.,Low
+C0001,2024-01-01 02:00:00,5.1,0.08,0,0.92,Reduced commercial activity during night hours.,Low
+C0001,2024-01-01 03:00:00,3.8,0.05,0,0.95,Minimal commercial operations during early morning.,Low
+C0001,2024-01-01 04:00:00,3.2,0.04,0,0.96,Commercial standby consumption within expected range.,Low
+C0002,2024-01-01 00:00:00,85.3,0.08,0,0.92,Industrial consumer with stable baseline consumption.,Low
+C0002,2024-01-01 01:00:00,82.1,0.06,0,0.94,Industrial operations continuing within normal parameters.,Low
+C0002,2024-01-01 02:00:00,79.8,0.05,0,0.95,Consistent industrial demand. No anomalies observed.,Low
+C0002,2024-01-01 03:00:00,81.5,0.05,0,0.95,Industrial production continuing steadily.,Low
+C0002,2024-01-01 04:00:00,84.2,0.07,0,0.93,Industrial consumption stable and predictable.,Low
+C0003,2024-01-01 00:00:00,2.1,0.45,1,0.55,ALERT: Significant consumption drop after normal evening usage. Potential meter tampering detected.,High
+C0003,2024-01-01 01:00:00,0.5,0.78,1,0.78,ALERT: Extreme usage reduction (76% drop). Load shedding flag active - possible theft evasion.,Very High
+C0003,2024-01-01 02:00:00,0.3,0.85,1,0.85,ALERT: Critically low usage (85% below expected). Multiple risk indicators activated.,Very High
+C0003,2024-01-01 03:00:00,0.2,0.88,1,0.88,ALERT: Flatline usage pattern detected. Strong theft probability indicator.,Very High
+C0003,2024-01-01 04:00:00,0.1,0.92,1,0.92,ALERT: Severely suppressed consumption. High confidence of illegal usage modification.,Very High
+C0006,2024-01-01 00:00:00,1.7,0.42,1,0.58,ALERT: Abrupt consumption drop detected. Usage pattern inconsistent with residential profile.,High
+C0006,2024-01-01 01:00:00,0.4,0.75,1,0.75,ALERT: 76% usage reduction from baseline. Suspicious consumption profile.,Very High
+C0006,2024-01-01 02:00:00,0.3,0.82,1,0.82,ALERT: Extremely low usage detected. Potential meter bypass or tampering.,Very High
+C0006,2024-01-01 03:00:00,0.2,0.86,1,0.86,ALERT: Flatline consumption consistent with theft patterns. Immediate investigation recommended.,Very High
+C0006,2024-01-01 04:00:00,0.3,0.81,1,0.81,ALERT: Continued suppressed usage. High theft probability confirmed.,Very High
+C0009,2024-01-01 00:00:00,2.0,0.48,1,0.52,ALERT: Consumption suppression detected. Deviation from expected residential usage pattern.,High
+C0009,2024-01-01 01:00:00,0.6,0.77,1,0.77,ALERT: 70% usage drop observed. Multiple theft indicators activated.,Very High
+C0009,2024-01-01 02:00:00,0.4,0.83,1,0.83,ALERT: Critically low usage. Meter tampering suspected. Recommend urgent inspection.,Very High
+C0009,2024-01-01 03:00:00,0.2,0.88,1,0.88,ALERT: Severe consumption suppression detected. High-confidence theft pattern.,Very High
+C0009,2024-01-01 04:00:00,0.3,0.82,1,0.82,ALERT: Continued abnormal low usage. Investigation priority: High.,Very High
+C0013,2024-01-01 00:00:00,2.2,0.46,1,0.54,ALERT: Suspicious consumption drop detected immediately after load shedding event.,High
+C0013,2024-01-01 01:00:00,0.5,0.79,1,0.79,ALERT: 77% usage reduction. Potential meter manipulation or bypass.,Very High
+C0013,2024-01-01 02:00:00,0.4,0.84,1,0.84,ALERT: Extremely low consumption recorded. Strong theft pattern indicators.,Very High
+C0013,2024-01-01 03:00:00,0.2,0.89,1,0.89,ALERT: Flatline usage pattern confirmed. Immediate remedial action required.,Very High
+C0013,2024-01-01 04:00:00,0.1,0.93,1,0.93,ALERT: Severely suppressed consumption. Highest theft probability. Escalate to enforcement.,Very High
+C0016,2024-01-01 00:00:00,2.0,0.43,1,0.57,ALERT: Consumption anomaly detected. Usage below expected residential baseline.,High
+C0016,2024-01-01 01:00:00,0.5,0.76,1,0.76,ALERT: 75% usage reduction observed. Theft pattern recognized.,Very High
+C0016,2024-01-01 02:00:00,0.3,0.81,1,0.81,ALERT: Critically low usage. Meter bypass or tampering indicated.,Very High
+C0016,2024-01-01 03:00:00,0.2,0.87,1,0.87,ALERT: Flatline pattern detected consistently. Urgent investigation needed.,Very High
+C0016,2024-01-01 04:00:00,0.3,0.80,1,0.80,ALERT: Continued suppressed usage. Theft confirmed with high confidence.,Very High
